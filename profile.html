@@ -1,0 +1,55 @@
+{% extends "index.html" %}
+{% block title %}Profile{% endblock %}
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-4 fade-up">
+    <div class="glass lift p-4 text-center">
+      <div class="rounded-circle mx-auto mb-3 d-flex align-items-center justify-content-center text-white fs-1 fw-bold btn-grad"
+           style="width:100px;height:100px">{{ p.name[0]|upper }}</div>
+      <h4>{{ p.name }}</h4>
+      <p class="text-muted">{{ p.company if p.role == 'employer' else p.headline or 'Job Seeker' }}</p>
+      <p class="small mb-1"><i class="bi bi-envelope"></i> {{ p.email }}</p>
+      <p class="small mb-1"><i class="bi bi-telephone"></i> {{ p.phone or '-' }}</p>
+      <p class="small"><i class="bi bi-geo-alt"></i> {{ p.location or '-' }}</p>
+    </div>
+  </div>
+  <div class="col-lg-8 fade-up" style="animation-delay:.15s">
+    <div class="glass p-4">
+    {% if editable %}
+      <h4 class="fw-bold">Edit profile</h4>
+      <form method="post" class="row g-3">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        {% set fields = [('name','Full name'), ('phone','Phone'), ('location','Location')] %}
+        {% if p.role == 'employer' %}
+          {% set fields = fields + [('company','Company')] %}
+        {% else %}
+          {% set fields = fields + [('headline','Headline'), ('skills','Skills'),
+                                    ('experience','Experience'), ('education','Education')] %}
+        {% endif %}
+        {% for key, label in fields %}
+          <div class="col-md-6">
+            <label class="form-label">{{ label }}</label>
+            <input class="form-control" name="{{ key }}" value="{{ p[key] }}" {{ 'required' if key in ('name','company') }}>
+          </div>
+        {% endfor %}
+        <div class="col-12">
+          <label class="form-label">About</label>
+          <textarea class="form-control" name="bio" rows="4">{{ p.bio }}</textarea>
+        </div>
+        <div class="col-12"><button class="btn btn-grad">Save profile</button></div>
+      </form>
+    {% else %}
+      <h4 class="fw-bold">Candidate details</h4>
+      <dl class="row">
+        <dt class="col-sm-3">Skills</dt><dd class="col-sm-9">{{ p.skills or '-' }}</dd>
+        <dt class="col-sm-3">Experience</dt><dd class="col-sm-9">{{ p.experience or '-' }}</dd>
+        <dt class="col-sm-3">Education</dt><dd class="col-sm-9">{{ p.education or '-' }}</dd>
+        <dt class="col-sm-3">About</dt><dd class="col-sm-9">{{ p.bio or '-' }}</dd>
+        <dt class="col-sm-3">Cover letter</dt><dd class="col-sm-9">{{ cover or '-' }}</dd>
+      </dl>
+      <a class="btn btn-grad" href="{{ url_for('dashboard') }}">Back to dashboard</a>
+    {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

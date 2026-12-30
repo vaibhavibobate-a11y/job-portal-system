@@ -1,0 +1,177 @@
+{% extends "index.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h2 class="fw-bold mb-3 fade-up">
+  {{ 'Employer' if g.user.role == 'employer' else 'Job Seeker' }} Dashboard
+</h2>
+
+<div class="row g-3 mb-4">
+  {% for label, value in stats.items() %}
+  <div class="col-6 col-md-3 fade-up" style="animation-delay:{{ loop.index * 0.1 }}s">
+    <div class="glass lift p-3 text-center">
+      <div class="stat" data-count="{{ value }}">{{ value }}</div>{{ label }}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="row g-3 mb-4">
+  {% for title, kind, data in charts %}
+  <div class="col-lg-4 fade-up">
+    <div class="glass p-3 h-100">
+      <h6 class="fw-bold">{{ title }}</h6>
+      {% if data['values'] %}
+        <div style="height:270px"><canvas id="chart{{ loop.index0 }}"></canvas></div>
+      {% else %}
+        <p class="text-muted">No data yet.</p>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+{% if g.user.role == 'employer' %}
+<div class="glass p-3 mb-4">
+  <div class="d-flex justify-content-between mb-2">
+    <h5 class="fw-bold">My job vacancies</h5>
+    <a class="btn btn-grad btn-sm" href="{{ url_for('add_job') }}">+ Post job</a>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead><tr><th>Title</th><th>Location</th><th>Applicants</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for j in jobs %}
+        <tr>
+          <td><a href="{{ url_for('job_detail', job_id=j.id) }}">{{ j.title }}</a></td>
+          <td>{{ j.location }}</td>
+          <td>{{ j.total }}</td>
+          <td>
+            <form method="post" action="{{ url_for('job_status', job_id=j.id) }}" class="d-flex gap-2">
+              <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+              <select name="status" class="form-select form-select-sm">
+                {% for s in JOB_STATUS %}<option {{ 'selected' if s == j.status }}>{{ s }}</option>{% endfor %}
+              </select>
+              <button class="btn btn-sm btn-outline-primary">Update</button>
+            </form>
+          </td>
+          <td><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('add_job', job_id=j.id) }}">Edit</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5">No jobs posted yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<h5 class="fw-bold">Applicants</h5>
+{% for a in apps %}
+<div class="glass p-3 mb-3">
+  <div class="d-flex flex-wrap justify-content-between gap-2">
+    <div>
+      <strong>{{ a.name }}</strong> applied for <strong>{{ a.title }}</strong>
+      <span class="badge bg-{{ BADGE[a.status] }}">{{ a.status }}</span><br>
+      <small class="text-muted">{{ a.email }} &middot; {{ a.applied_at }}</small>
+    </div>
+    <div>
+      <a class="btn btn-sm btn-outline-info" href="{{ url_for('candidate', app_id=a.id) }}">Profile</a>
+      <button class="btn btn-sm btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#app{{ a.id }}">Manage</button>
+      {% if a.status == 'Selected' %}
+        <a class="btn btn-sm btn-success" href="{{ url_for('letter', app_id=a.id) }}"><i class="bi bi-file-earmark-pdf"></i> PDF</a>
+      {% endif %}
+    </div>
+  </div>
+  <div class="collapse mt-3" id="app{{ a.id }}">
+    <form method="post" action="{{ url_for('update_application', app_id=a.id) }}" class="row g-2">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <div class="col-md-3">
+        <label class="form-label small">Status</label>
+        <select name="status" class="form-select">
+          {% for s in APP_STATUS %}<option {{ 'selected' if s == a.status }}>{{ s }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small">Interview date</label>
+        <input type="date" name="interview_date" min="{{ today }}" value="{{ a.interview_date }}" class="form-control">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small">Time</label>
+        <input type="time" name="interview_time" value="{{ a.interview_time }}" class="form-control">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small">Mode</label>
+        <select name="interview_mode" class="form-select">
+          {% for m in MODES %}<option {{ 'selected' if m == a.interview_mode }}>{{ m }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-6"><input name="venue" value="{{ a.venue }}" class="form-control" placeholder="Venue or meeting link"></div>
+      <div class="col-md-6"><input name="notes" value="{{ a.notes }}" class="form-control" placeholder="Instructions for the candidate"></div>
+      <div class="col-12"><button class="btn btn-grad">Save</button></div>
+    </form>
+  </div>
+</div>
+{% else %}
+  <p class="text-muted">No applications yet.</p>
+{% endfor %}
+
+{% else %}
+<div class="glass p-3">
+  <h5 class="fw-bold">My applications</h5>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead><tr><th>Job</th><th>Company</th><th>Applied</th><th>Status</th><th>Interview letter</th></tr></thead>
+      <tbody>
+      {% for a in apps %}
+        <tr>
+          <td><a href="{{ url_for('job_detail', job_id=a.job_id) }}">{{ a.title }}</a></td>
+          <td>{{ a.company }}</td>
+          <td>{{ a.applied_at }}</td>
+          <td><span class="badge bg-{{ BADGE[a.status] }}">{{ a.status }}</span></td>
+          <td>
+            {% if a.status == 'Selected' %}
+              <a class="btn btn-sm btn-success" href="{{ url_for('letter', app_id=a.id) }}"><i class="bi bi-download"></i> Download PDF</a>
+              <div class="small text-muted">{{ a.interview_date }} at {{ a.interview_time }}</div>
+            {% else %}&ndash;{% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5">No applications yet. <a href="{{ url_for('jobs') }}">Find jobs</a></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+  const charts = {{ charts|tojson }};
+  const byStatus = {Applied:'#4f46e5', Shortlisted:'#f59e0b', Selected:'#10b981',
+                    Rejected:'#ef4444', Open:'#10b981', Paused:'#f59e0b', Closed:'#64748b'};
+  const palette = ['#4f46e5','#0d9488','#f59e0b','#ec4899','#0ea5e9','#8b5cf6'];
+  charts.forEach(([title, type, data], i) => {
+    const canvas = document.getElementById('chart' + i);
+    if (!canvas) return;
+    new Chart(canvas, {
+      type,
+      data: {
+        labels: data.labels,
+        datasets: [{
+          label: title,
+          data: data.values,
+          backgroundColor: data.labels.map((l, n) => byStatus[l] || palette[n % palette.length]),
+          borderRadius: type === 'bar' ? 8 : 0
+        }]
+      },
+      options: {
+        maintainAspectRatio: false,
+        animation: {duration: calm ? 0 : 1400, easing: 'easeOutQuart'},
+        plugins: {legend: {display: type !== 'bar', position: 'bottom'}},
+        scales: type === 'bar' ? {y: {beginAtZero: true, ticks: {precision: 0}}} : {}
+      }
+    });
+  });
+</script>
+{% endblock %}
